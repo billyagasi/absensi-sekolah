@@ -1,0 +1,33 @@
+{
+  "name": "absensi-sekolah",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "check": "tsc --noEmit",
+    "dev": "npm run build && wrangler dev",
+    "test": "node --experimental-strip-types --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "@simplewebauthn/browser": "^14.0.0",
+    "@simplewebauthn/server": "^14.1.0",
+    "dexie": "^4.4.7",
+    "hono": "^4.13.23",
+    "html5-qrcode": "^2.3.9",
+    "preact": "^11.3.0",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261203.1",
+    "@preact/preset-vite": "^2.10.6",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.11",
+    "@types/qrcode": "^1.5.6",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vite-plugin-pwa": "^2.0.0",
+    "wrangler": "^4.171.1"
+  }
+}

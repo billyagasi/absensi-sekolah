@@ -1,0 +1,58 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "absensi-sekolah",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-12-07",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/api",
+      "/api/*"
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "absensi-sekolah",
+      "database_id": "c49c3240-195f-48be-90f6-e46b87ef73e9"
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "AUTH_LIMIT",
+      "namespace_id": "82101",
+      "simple": {
+        "limit": 25,
+        "period": 60
+      }
+    }
+  ],
+  "account_id": "5df68199a0559bd4bae2586c74de1ce4",
+  "env": {
+    "staging": {
+      "name": "absensi-sekolah-staging",
+      "workers_dev": true,
+      "preview_urls": false,
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "absensi-sekolah-staging",
+          "database_id": "ba9eb609-1590-41cb-a674-9504ff783b73"
+        }
+      ],
+      "ratelimits": [
+        {
+          "name": "AUTH_LIMIT",
+          "namespace_id": "82102",
+          "simple": {
+            "limit": 25,
+            "period": 60
+          }
+        }
+      ]
+    }
+  }
+}
