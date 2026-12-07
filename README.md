@@ -42,7 +42,7 @@ npx wrangler d1 migrations apply absensi-sekolah --remote
 npx wrangler deploy
 ```
 
-Gunakan `node scripts/provision.mjs production KODE "Nama Sekolah" admin /lokasi/pribadi/aktivasi.txt` untuk setiap sekolah baru. Untuk staging, gunakan argumen `staging` dan data sintetis. Passkey terikat pada hostname. Daftarkan passkey baru ketika migrasi ke domain sekolah.
+Gunakan `node scripts/provision.mjs production KODE "Nama Sekolah" admin /lokasi/pribadi/aktivasi.txt` untuk setiap sekolah baru. Untuk staging, gunakan argumen `staging` dan data sintetis. Passkey terikat pada hostname. Untuk memulihkan akun admin, jalankan perintah yang sama dengan file aktivasi baru dan argumen `--recover`. Operasi ini mencabut sesi dan passkey lama.
 
 Untuk Workers Builds, hubungkan repo `billyagasi/absensi-sekolah` ke Worker produksi dan pilih `main`. Gunakan build command `npm run check && npm test && npm run build` dan deploy command `npx wrangler d1 migrations apply absensi-sekolah --remote && npx wrangler deploy`. Build token membutuhkan hak menulis Worker dan D1. Preview otomatis dimatikan karena staging punya database khusus. [GitHub di Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/github-integration/)
 

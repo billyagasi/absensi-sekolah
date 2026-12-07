@@ -60,6 +60,11 @@ function App() {
     setBusy(true)
     setError('')
     try {
+      const cached = await localProfile()
+      if (cached && (cached.profile.school_code !== form.school_code.trim().toUpperCase() ||
+        cached.profile.username !== form.username.trim().toLowerCase()) && await local.outbox.count()) {
+        throw new Error('Masuk dengan akun kiosk sebelumnya untuk menyelesaikan antrean.')
+      }
       const { startRegistration, startAuthentication } = await import('@simplewebauthn/browser')
       const registration = activate && !!form.invite.trim()
       const { flow, options } = await api.post<{
