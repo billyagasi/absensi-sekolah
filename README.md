@@ -31,6 +31,9 @@ Pakai akun petugas terpisah per petugas atau perangkat. Simpan kiosk di perangka
 
 Konfigurasi Wrangler menargetkan akun Cloudflare proyek, dengan database dan binding terpisah untuk staging dan produksi. Panel aplikasi tidak menyediakan pendaftaran sekolah publik.
 
+- [Produksi](https://demo.absensi-sekolah.workers.dev) memakai Worker `demo` dan D1 `absensi-sekolah`.
+- [Staging](https://absensi-sekolah-staging.absensi-sekolah.workers.dev) memakai Worker dan D1 `absensi-sekolah-staging`.
+
 ```sh
 npm ci
 npm run check
