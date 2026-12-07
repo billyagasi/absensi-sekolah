@@ -52,7 +52,42 @@
             "period": 60
           }
         }
+      ],
+      "durable_objects": {
+        "bindings": [
+          {
+            "name": "PASSWORD_HASHER",
+            "class_name": "PasswordHasher"
+          }
+        ]
+      },
+      "migrations": [
+        {
+          "tag": "password-v1",
+          "new_sqlite_classes": [
+            "PasswordHasher"
+          ]
+        }
       ]
     }
-  }
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "PASSWORD_HASHER",
+        "class_name": "PasswordHasher"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "password-v1",
+      "new_sqlite_classes": [
+        "PasswordHasher"
+      ]
+    }
+  ],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ]
 }

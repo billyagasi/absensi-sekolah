@@ -1,9 +1,10 @@
+import type { PasswordHasher } from './password'
 import type { Context } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import type { Profile } from '../shared'
 
 export type AppEnv = {
-  Bindings: { DB: D1Database; AUTH_LIMIT: RateLimit }
+  Bindings: { DB: D1Database; AUTH_LIMIT: RateLimit; PASSWORD_HASHER: DurableObjectNamespace<PasswordHasher> }
   Variables: { profile: Profile }
 }
 

@@ -47,4 +47,5 @@ app.onError((error, c) => {
   return c.json({ error: 'Permintaan gagal diproses. Silakan ulangi.' }, 500)
 })
 
+export { PasswordHasher } from './password'
 export default app

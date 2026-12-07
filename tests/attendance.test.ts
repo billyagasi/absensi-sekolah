@@ -47,3 +47,27 @@ test('CSV keeps quotes and neutralizes spreadsheet formulas', () => {
   assert.equal(csvCell('  =SUM(1)'), '"\'  =SUM(1)"')
   assert.equal(csvCell('Nama "A"'), '"Nama ""A"""')
 })
+
+test('account deactivation revokes sessions and leaves attendance audit intact', () => {
+  const db = new DatabaseSync(':memory:')
+  try {
+    for (const name of ['0001_initial.sql', '0002_password_accounts.sql']) {
+      db.exec(readFileSync(new URL('../migrations/' + name, import.meta.url), 'utf8'))
+    }
+    db.exec(`INSERT INTO schools VALUES ('s', 'S', 'Sekolah');
+      INSERT INTO users (id, school_id, username, role, password_hash) VALUES ('u', 's', 'piket', 'scanner', 'hash');
+      INSERT INTO members VALUES ('m','s','0001','Siswa','L','student','VII-A','QR-123','2026-12-07',NULL);
+      INSERT INTO scans VALUES ('s','event','m','u','device','in','2026-12-07',1,2,0,'07:00','14:00');
+      INSERT INTO sessions VALUES ('token','u',100);
+      UPDATE users SET active=0 WHERE id='u';
+      UPDATE users SET active=1 WHERE id='u';`)
+    assert.equal(db.prepare('SELECT COUNT(*) AS total FROM sessions').get()?.total, 0)
+    assert.equal(db.prepare("SELECT password_hash FROM users WHERE id='u'").get()?.password_hash, 'hash')
+    db.exec(`INSERT INTO sessions VALUES ('another','u',100);
+      UPDATE users SET active=0, deleted_at=10, password_hash=NULL WHERE id='u';`)
+    assert.equal(db.prepare('SELECT COUNT(*) AS total FROM sessions').get()?.total, 0)
+    assert.equal(db.prepare('SELECT COUNT(*) AS total FROM scans').get()?.total, 1)
+  } finally {
+    db.close()
+  }
+})

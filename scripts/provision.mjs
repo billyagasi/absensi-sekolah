@@ -23,8 +23,7 @@ const database = target === 'staging' ? 'absensi-sekolah-staging' : 'absensi-sek
 const flags = target === 'local' ? ['--local'] : ['--remote']
 if (target === 'staging') flags.push('--env', 'staging')
 const account = `SELECT u.id FROM users u JOIN schools s ON s.id = u.school_id
-WHERE s.code = '${code}' AND u.username = '${username}' AND u.role = 'admin'`
-const expires = Date.now() + 86_400_000
+WHERE s.code = '${code}' AND u.username = '${username}' AND u.role = 'admin' AND u.active = 1 AND u.deleted_at IS NULL`
 
 try {
   if (recover) {
@@ -34,15 +33,12 @@ try {
       throw new Error('Admin sekolah tidak ditemukan atau database tidak dapat diakses.')
     }
   }
-  writeFileSync(sql, recover ? `UPDATE users SET active = 1, invite_hash = '${hash}', invite_expires = ${expires} WHERE id IN (${account});
-DELETE FROM passkeys WHERE user_id IN (${account});
-DELETE FROM sessions WHERE user_id IN (${account});
-DELETE FROM challenges WHERE user_id IN (${account});\n` : `INSERT INTO schools VALUES ('${school}', '${code}', ${quoted(name.trim())})
+  writeFileSync(sql, recover ? `UPDATE users SET password_hash = NULL, invite_hash = '${hash}', invite_expires = NULL WHERE id IN (${account});\n` : `INSERT INTO schools VALUES ('${school}', '${code}', ${quoted(name.trim())})
 ON CONFLICT(code) DO NOTHING;
-INSERT INTO users(id, school_id, username, role, invite_hash, invite_expires)
-SELECT '${user}', id, '${username}', 'admin', '${hash}', ${expires}
+INSERT INTO users(id, school_id, username, role, invite_hash)
+SELECT '${user}', id, '${username}', 'admin', '${hash}'
 FROM schools WHERE code = '${code}';\n`, { mode: 0o600 })
-  writeFileSync(output, `Kode sekolah: ${code}\nUsername: ${username}\nKode aktivasi: ${invite}\nBerlaku 24 jam sejak dibuat.\n`, { mode: 0o600, flag: 'wx' })
+  writeFileSync(output, `Kode sekolah: ${code}\nUsername: ${username}\nKode aktivasi: ${invite}\nBerlaku sekali pakai untuk membuat password.\n`, { mode: 0o600, flag: 'wx' })
   const result = spawnSync('node', ['node_modules/wrangler/bin/wrangler.js', 'd1', 'execute', database, '--file', sql, ...flags], {
     stdio: 'inherit',
   })

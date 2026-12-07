@@ -105,7 +105,7 @@ admin.get('/settings', async (c) => {
     db.prepare('SELECT type, effective_on, deadline, checkout FROM rules WHERE school_id = ? ORDER BY effective_on DESC LIMIT 40').bind(school),
     db.prepare('SELECT date, effective, label FROM calendar WHERE school_id = ? ORDER BY date DESC LIMIT 100').bind(school),
     db.prepare('SELECT name, start_on, end_on FROM academic_years WHERE school_id = ? ORDER BY start_on DESC LIMIT 20').bind(school),
-    db.prepare('SELECT id, username, role, active, invite_expires FROM users WHERE school_id = ? ORDER BY username LIMIT 100').bind(school),
+    db.prepare('SELECT id, username, role, active, invite_hash IS NOT NULL AS pending FROM users WHERE school_id = ? AND deleted_at IS NULL ORDER BY username LIMIT 100').bind(school),
   ])
   return c.json({ rules: rules.results, calendar: calendar.results, years: years.results, users: users.results })
 })
@@ -156,33 +156,37 @@ admin.put('/years', async (c) => {
 })
 
 admin.post('/users', async (c) => {
-  const { username: input } = await body<{ username: string }>(c)
+  const { username: input, role = 'scanner' } = await body<{ username: string; role?: 'admin' | 'scanner' }>(c)
   const username = required(input, 40).toLowerCase()
-  if (!USERNAME.test(username)) fail(400, 'Username minimal 3 karakter. Gunakan huruf, angka, titik, garis bawah, atau tanda hubung.')
+  if (!USERNAME.test(username) || !['admin', 'scanner'].includes(role)) fail(400, 'Periksa username dan peran akun.')
   const invite = randomCode()
   const school = c.get('profile').school_id
-  const result = await c.env.DB.prepare(`INSERT INTO users (id, school_id, username, role, invite_hash, invite_expires)
-    VALUES (?, ?, ?, 'scanner', ?, ?) ON CONFLICT(school_id, username) DO NOTHING`)
-    .bind(crypto.randomUUID(), school, username, await digest(invite), Date.now() + 86_400_000).run()
+  const result = await c.env.DB.prepare(`INSERT INTO users (id, school_id, username, role, invite_hash)
+    VALUES (?, ?, ?, ?, ?) ON CONFLICT(school_id, username) DO NOTHING`)
+    .bind(crypto.randomUUID(), school, username, role, await digest(invite)).run()
   if (!result.meta.changes) fail(409, 'Username sudah digunakan di sekolah ini.')
   return c.json({ invite }, 201)
 })
 
 admin.post('/users/:id', async (c) => {
-  const { action } = await body<{ action: 'disable' | 'reset' }>(c)
-  if (!['disable', 'reset'].includes(action)) fail(400, 'Tindakan tidak valid.')
+  const { action } = await body<{ action: 'disable' | 'enable' | 'delete' | 'reset' }>(c)
+  if (!['disable', 'enable', 'delete', 'reset'].includes(action)) fail(400, 'Tindakan tidak valid.')
   const id = c.req.param('id')
-  const { school_id } = c.get('profile')
-  const db = c.env.DB
+  const { school_id, user_id } = c.get('profile')
+  if (id === user_id) fail(400, 'Minta admin lain untuk mengubah status akun Anda.')
+  const updates = {
+    disable: 'active = 0',
+    enable: 'active = 1',
+    delete: 'active = 0, deleted_at = ?, password_hash = NULL, invite_hash = NULL, invite_expires = NULL',
+    reset: 'password_hash = NULL, invite_hash = ?, invite_expires = NULL',
+  }
   const invite = action === 'reset' ? randomCode() : null
-  const hash = invite ? await digest(invite) : null
-  const [update] = await db.batch([
-    db.prepare(`UPDATE users SET active = ?, invite_hash = ?, invite_expires = ? WHERE id = ? AND school_id = ? AND role = 'scanner'`)
-      .bind(Number(action === 'reset'), hash, invite ? Date.now() + 86_400_000 : null, id, school_id),
-    db.prepare(`DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE id = ? AND school_id = ? AND role = 'scanner')`).bind(id, school_id),
-    db.prepare(`DELETE FROM passkeys WHERE user_id = (SELECT id FROM users WHERE id = ? AND school_id = ? AND role = 'scanner')`).bind(id, school_id),
-    db.prepare(`DELETE FROM challenges WHERE user_id = (SELECT id FROM users WHERE id = ? AND school_id = ? AND role = 'scanner')`).bind(id, school_id),
-  ])
-  if (!update.meta.changes) fail(404, 'Petugas tidak ditemukan.')
+  const values = action === 'delete' ? [Date.now()] : invite ? [await digest(invite)] : []
+  const update = await c.env.DB.prepare(`UPDATE users SET ${updates[action]}
+    WHERE id = ? AND school_id = ? AND deleted_at IS NULL AND EXISTS (
+      SELECT 1 FROM users actor WHERE actor.id = ? AND actor.school_id = users.school_id
+        AND actor.role = 'admin' AND actor.active = 1 AND actor.deleted_at IS NULL
+    )`).bind(...values, id, school_id, user_id).run()
+  if (!update.meta.changes) fail(404, 'Akun tidak ditemukan atau sudah dihapus.')
   return c.json({ invite })
 })

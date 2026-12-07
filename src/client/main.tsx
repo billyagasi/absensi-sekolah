@@ -1,7 +1,6 @@
 import { render } from 'preact'
 import { lazy, Suspense } from 'preact/compat'
 import { useEffect, useState } from 'preact/hooks'
-import type { PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/browser'
 import { api, ApiError, errorMessage } from './api'
 import { clearDevice, keepProfile, local, localProfile, type LocalProfile } from './storage'
 import type { Profile } from '../shared'
@@ -9,7 +8,7 @@ import './style.css'
 
 const Admin = lazy(() => import('./admin'))
 const Kiosk = lazy(() => import('./kiosk'))
-const LOGIN_DATA = { school_code: '', username: '', invite: '' }
+const LOGIN_DATA = { school_code: '', username: '', invite: '', password: '' }
 
 function Mark() {
   return <span class="brand"><img src="/icon.svg" width="36" height="36" alt="" /> Absensi Sekolah</span>
@@ -24,6 +23,7 @@ function App() {
   const [form, setForm] = useState(LOGIN_DATA)
   const [activate, setActivate] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -65,15 +65,7 @@ function App() {
         cached.profile.username !== form.username.trim().toLowerCase()) && await local.outbox.count()) {
         throw new Error('Masuk dengan akun kiosk sebelumnya untuk menyelesaikan antrean.')
       }
-      const { startRegistration, startAuthentication } = await import('@simplewebauthn/browser')
-      const registration = activate && !!form.invite.trim()
-      const { flow, options } = await api.post<{
-        flow: string; options: PublicKeyCredentialCreationOptionsJSON | PublicKeyCredentialRequestOptionsJSON
-      }>('/auth/options', { ...form, invite: registration ? form.invite.trim() : undefined })
-      const response = registration
-        ? await startRegistration({ optionsJSON: options as PublicKeyCredentialCreationOptionsJSON })
-        : await startAuthentication({ optionsJSON: options as PublicKeyCredentialRequestOptionsJSON })
-      const { profile } = await api.post<{ profile: Profile }>('/auth/verify', { flow, response })
+      const { profile } = await api.post<{ profile: Profile }>(activate ? '/auth/activate' : '/auth/login', form)
       try {
         setAccount(await keepProfile(profile))
       } catch (error) {
@@ -84,7 +76,7 @@ function App() {
       setActivate(false)
       setForm({ ...LOGIN_DATA, school_code: profile.school_code, username: profile.username })
     } catch (error) {
-      setError(error instanceof DOMException ? 'Passkey dibatalkan atau tidak tersedia di perangkat ini.' : error instanceof Error ? error.message : errorMessage(error))
+      setError(error instanceof ApiError ? error.message : error instanceof TypeError ? errorMessage(error) : error instanceof Error ? error.message : errorMessage(error))
     } finally {
       setBusy(false)
     }
@@ -116,15 +108,24 @@ function App() {
       <section class="entry-content">
         <form class="login-form" onSubmit={login}>
           <h2>{activate ? 'Aktifkan akun' : renew ? 'Masuk kembali' : 'Masuk'}</h2>
-          <p>{activate ? 'Gunakan kode aktivasi yang diberikan admin sekolah.' : 'Masuk dengan passkey di perangkat ini.'}</p>
+          {activate && <p>Masukkan kode dari admin sekolah, lalu buat password.</p>}
           <label>Kode sekolah<input required maxLength={24} autoCapitalize="characters" value={form.school_code}
             onInput={e => setForm({ ...form, school_code: e.currentTarget.value })} /></label>
           <label>Username<input required maxLength={40} autoComplete="username" autoCapitalize="none" value={form.username}
             onInput={e => setForm({ ...form, username: e.currentTarget.value })} /></label>
           {activate && <label>Kode aktivasi<input required autoComplete="off" value={form.invite} onInput={e => setForm({ ...form, invite: e.currentTarget.value })} /></label>}
+          <label>{activate ? 'Password baru' : 'Password'}
+            <input required {...(showPassword ? { type: 'text' as const } : { type: 'password' as const })} autoComplete={activate ? 'new-password' : 'current-password'}
+              minLength={activate ? 15 : undefined} maxLength={256} value={form.password}
+              onInput={e => setForm({ ...form, password: e.currentTarget.value })} />
+          </label>
+          <button class="quiet" type="button" aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>
+            {showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+          </button>
+          {activate && <p>Minimal 15 karakter. Kamu bisa memakai beberapa kata.</p>}
           {error && <p class="notice error" role="alert">{error}</p>}
-          <button class="primary" disabled={busy}>{busy ? 'Memeriksa…' : activate ? 'Daftarkan passkey' : 'Masuk dengan passkey'}</button>
-          <button class="quiet" type="button" disabled={busy} onClick={() => { setActivate(!activate); setError('') }}>{activate ? 'Kembali ke halaman masuk' : 'Punya kode aktivasi?'}</button>
+          <button class="primary" disabled={busy}>{busy ? 'Memeriksa…' : activate ? 'Simpan password dan masuk' : 'Masuk'}</button>
+          <button class="quiet" type="button" disabled={busy} onClick={() => { setActivate(!activate); setForm({ ...form, invite: '', password: '' }); setError('') }}>{activate ? 'Kembali ke halaman masuk' : 'Punya kode aktivasi?'}</button>
         </form>
       </section>
     </main>

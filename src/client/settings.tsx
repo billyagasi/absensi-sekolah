@@ -5,16 +5,17 @@ import { MemberTypeSelect, type ReportError } from './admin'
 
 interface Calendar { date: string; effective: number; label: string }
 interface Year { name: string; start_on: string; end_on: string }
-interface Staff { id: string; username: string; role: Role; active: number; invite_expires: number | null }
+interface Staff { id: string; username: string; role: Role; active: number; pending: number }
 interface Configuration { rules: Rule[]; calendar: Calendar[]; years: Year[]; users: Staff[] }
 
-export function Settings({ report }: { report: ReportError }) {
+export function Settings({ report, currentUser }: { report: ReportError; currentUser: string }) {
   const [today] = useState(wibDate)
   const [config, setConfig] = useState<Configuration | null>(null)
   const [rule, setRule] = useState<Rule>({ type: 'student', effective_on: today, ...DEFAULT_RULES.student })
   const [day, setDay] = useState({ date: today, effective: false, label: '' })
   const [year, setYear] = useState({ name: '', start_on: today, end_on: '' })
   const [username, setUsername] = useState('')
+  const [role, setRole] = useState<Role>('scanner')
   const [invitation, setInvitation] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
@@ -36,6 +37,21 @@ export function Settings({ report }: { report: ReportError }) {
       event.preventDefault()
       void run(action, message)
     }
+  }
+
+  function manage(user: Staff, action: 'enable' | 'disable' | 'reset' | 'delete') {
+    const actions = {
+      enable: ['Aktifkan kembali akun ini?', 'Akun diaktifkan.'],
+      disable: ['Nonaktifkan akun dan akhiri sesi login?', 'Akun dinonaktifkan.'],
+      reset: ['Ganti password akun ini dengan kode aktivasi baru?', 'Kode pemulihan dibuat.'],
+      delete: ['Hapus akun ini? Riwayat absensi tetap tersimpan.', 'Akun dihapus.'],
+    }
+    const [prompt, success] = actions[action]
+    if (!window.confirm(prompt)) return
+    void run(async () => {
+      const { invite } = await api.post<{ invite: string | null }>(base + '/users/' + user.id, { action })
+      setInvitation(invite ?? '')
+    }, success)
   }
 
   return <section class="settings">
@@ -89,36 +105,29 @@ export function Settings({ report }: { report: ReportError }) {
       </section>
 
       <section class="panel">
-        <h2>Akun petugas</h2>
-        <p>Kode aktivasi hanya berlaku sekali dan kedaluwarsa setelah 24 jam.</p>
+        <h2>Akun pengguna</h2>
+        <p>Kode aktivasi dipakai sekali untuk membuat password.</p>
         <form class="form-flow" onSubmit={submit(async () => {
-          const { invite } = await api.post<{ invite: string }>(base + '/users', { username })
+          const { invite } = await api.post<{ invite: string }>(base + '/users', { username, role })
           setInvitation(invite)
           setUsername('')
-        }, 'Akun petugas dibuat.')}>
+        }, 'Akun dibuat.')}>
           <label>Username baru<input required minLength={3} maxLength={40} autoCapitalize="none" value={username} onInput={e => setUsername(e.currentTarget.value)} /></label>
-          <button class="primary" disabled={busy}>Buat akun petugas</button>
+          <label>Peran<select value={role} onChange={e => setRole(e.currentTarget.value as Role)}>
+            <option value="scanner">Petugas</option><option value="admin">Admin</option>
+          </select></label>
+          <button class="primary" disabled={busy}>Buat akun</button>
         </form>
         {invitation && <div class="notice">
           <label>Kode aktivasi<input readOnly value={invitation} onFocus={e => e.currentTarget.select()} /></label>
           <button class="quiet" onClick={() => setInvitation('')}>Sembunyikan kode</button>
         </div>}
         <ul class="settings-list">{config?.users.map(user => <li key={user.id}>
-          <span>{user.username} · {user.role === 'admin' ? 'Admin' : 'Petugas'} · {user.active ? user.invite_expires ? 'Menunggu aktivasi' : 'Aktif' : 'Nonaktif'}</span>
-          {user.role === 'scanner' && <div class="actions">
-            <button class="quiet" disabled={busy} onClick={() => {
-              if (window.confirm('Cabut passkey lama dan buat kode aktivasi baru?')) {
-                void run(async () => {
-                  const { invite } = await api.post<{ invite: string }>(base + '/users/' + user.id, { action: 'reset' })
-                  setInvitation(invite)
-                }, 'Kode pemulihan diterbitkan.')
-              }
-            }}>Pulihkan</button>
-            {!!user.active && <button class="quiet danger" disabled={busy} onClick={() => {
-              if (window.confirm('Nonaktifkan petugas dan cabut sesi yang sedang aktif?')) {
-                void run(() => api.post(base + '/users/' + user.id, { action: 'disable' }), 'Akun petugas dinonaktifkan.')
-              }
-            }}>Nonaktifkan</button>}
+          <span>{user.username} · {user.role === 'admin' ? 'Admin' : 'Petugas'} · {user.active ? user.pending ? 'Menunggu aktivasi' : 'Aktif' : 'Nonaktif'}</span>
+          {user.id !== currentUser && <div class="actions">
+            <button class="quiet" disabled={busy} onClick={() => manage(user, 'reset')}>Reset password</button>
+            <button class="quiet" disabled={busy} onClick={() => manage(user, user.active ? 'disable' : 'enable')}>{user.active ? 'Nonaktifkan' : 'Aktifkan'}</button>
+            <button class="quiet danger" disabled={busy} onClick={() => manage(user, 'delete')}>Hapus akun</button>
           </div>}
         </li>)}</ul>
       </section>

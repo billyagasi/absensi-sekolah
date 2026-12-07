@@ -33,7 +33,7 @@ export default function Admin({ profile, onLogin }: { profile: Profile; onLogin:
     </div>}
     {tab === 'recap' && <Recap classes={classes} report={report} />}
     {tab === 'members' && <Members school={profile.school_name} classes={classes} report={report} changed={refreshClasses} />}
-    {tab === 'settings' && <Settings report={report} />}
+    {tab === 'settings' && <Settings report={report} currentUser={profile.user_id} />}
   </main>
 }
 
